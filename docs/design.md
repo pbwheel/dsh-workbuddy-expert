@@ -330,3 +330,34 @@ URL 改为不带前导斜杠：`client.js` 的 `API_BASE`、registry 卡片的 e
 `/api/state` 载荷的 avatarUrl（服务端路由注册仍是绝对 ROUTE_BASE——服务端匹配的是剥前缀
 后的路径）。根部署行为不变；挂载部署下不再 404。冒烟断言同步（fetch 捕获的 url 改相对
 形态，服务端路由用例仍传绝对路径）。
+
+## 16. 侧边栏页面入口（2026-11-29，活运行时 Slots + 发行版 app.asar 核实）
+
+**动机**：市场页此前只有设置分区一个入口；补一行左侧全局图标栏入口，点开在中央主栏渲染同一个
+`MarketPage`（一页两门，设置分区保留）。
+
+**契约（对照 DSH 0.2.2-rc.5 的 Client `Slots` 目录与 app.asar 求证）**：
+
+- `main`（keyed，scope root，replaceRisk `shadows-shipped-ui`）：中央主栏按 sidebar 行 id 寻址；
+  除保留的 `conversation` 外不绑定 Session。本插件以 `key: 'workbuddy-expert'` 注册，
+  `main` 面板只拿到空 owner props。
+- `sidebar.panellist`（list，scope root，replaceRisk `none`）：全局面板图标行；`id` 必须等于目标
+  `main` key，宿主用 `label` 作为按钮文本/tooltip，图标组件收到 `{ size, active }`。本插件
+  `id: 'workbuddy-expert'`、`order: 1`（与 dshmarket 同档，实际先后由注册顺序决定）。
+- `layout.selectPanel(panelId | null)`：`layout` 的公开签名；传 `null` 回会话。
+- `layout.panelInfo.getSnapshot().activePanelId`：**不在 `layout` 的公开签名里**（dshmarket 同样
+  在探测）；仅用于卸载时判断本页是否仍停靠，缺失/抛错一律按 `null` 处理，由 frame 自己回落
+  （见 `activeMainPanelId()`）。
+- `--dsh-frame-top-clearance`：布局 CSS 变量（不是主题 token；app.asar 命中 21 处），页面宿主用
+  `calc(28px + var(--dsh-frame-top-clearance, 0px))` 让出窗口顶部。
+- 挂载契约：`main` 与 `sidebar.panellist` 两个座位都声明后才注册；面板先、图标行后；释放时
+  图标行先、面板后。宿主未声明 `sidebar.panellist`（旧版本）时整对不挂载，设置分区仍是唯一入口。
+- `ctx.get('layout')` 是宿主对可选服务的文档化取法（Service 目录：`optional` +
+  `requiresUndefinedCheck`），不写入模块 `inject`，避免旧宿主因缺 layout 而卡住整个客户端。
+
+**实现**：`client/client.js` 的第四个样式命名空间 `.wbp-`；`.wbp-host` 只负责滚动与顶部留白，
+内容复用 `MarketPage`（不复制）。
+
+**验证**：`scripts/smoke-client.mjs` §5 覆盖五座位/四样式标签、成对释放顺序（行先于面板）、
+单座位零注册、`activeMainPanelId` 的各空值/异常分支；2026-11-29 活运行时 `Slots` 实测 `main`
+key `workbuddy-expert` 与 `sidebar.panellist` id `workbuddy-expert`（order 1）均 active。

@@ -22,12 +22,15 @@
  *      fires EXACTLY ONCE and consumes the draft, and the selector search
  *      (autofocus, client-side filtering, counts, empty state, clear,
  *      Arrow/Enter/Escape, IME guard);
- *   5. apply(): ALL THREE seat registrations (conversation.input.left
+ *   5. apply(): ALL FIVE seat registrations (conversation.input.left
  *      selector + settings.section market page, ticket 08, + the keyed
- *      plugins.row.config cell under `<package>#<rowId>`), the three scoped
+ *      plugins.row.config cell under `<package>#<rowId>`, + the sidebar
+ *      page pair: the `main` panel and its `sidebar.panellist` rail
+ *      row, mounted only when both seats exist), the four scoped
  *      <style data-plugin> tags (one namespace per feature) injected after
  *      the registrations and removed by the returned disposer (re-apply is
- *      idempotent);
+ *      idempotent), plus the pair's own release path: the rail row goes
+ *      first, and an active panel is handed back to the Conversation;
  *   5b. the row-config component machine (plugins.row.config dispatch):
  *      summary/page view split, formless degradation, the editor over a
  *      scripted form binding — save mutates {op:'set',path:['sourcePath']}
@@ -898,26 +901,52 @@ function makeDocumentStub() {
   sandbox.document = document
   const seatSetups = new Map()
   const renderedBySeat = new Map()
+  const disposedOrder = []
+  const selectedPanels = []
+  const layout = {
+    panelInfo: { getSnapshot: () => ({ activePanelId: mod.PAGE_ID }) },
+    selectPanel: (id) => selectedPanels.push(id),
+  }
+  const knownSeats = [
+    'conversation.input.left', 'settings.section', 'plugins.row.config',
+    'main', 'sidebar.panellist',
+  ]
   const slots = {
     inject(seat, setup) {
-      assert.ok(['conversation.input.left', 'settings.section', 'plugins.row.config'].includes(seat),
-        `known seat: ${seat}`)
+      assert.ok(knownSeats.includes(seat), `known seat: ${seat}`)
       seatSetups.set(seat, setup)
       const off = setup() // the runtime runs the setup at inject time
       return () => { seatSetups.delete(seat); if (typeof off === 'function') off() }
     },
     register(definition, render) {
-      assert.ok(['conversation.input.left', 'settings.section', 'plugins.row.config'].includes(definition.name),
-        `known slot name: ${definition.name}`)
+      assert.ok(knownSeats.includes(definition.name), `known slot name: ${definition.name}`)
       if (definition.name === 'plugins.row.config') {
-        assert.equal(definition.key, 'dsh-workbuddy-expert#dsh-workbuddy-expert',
+        assert.equal(definition.key, mod.ROW_CONFIG_KEY,
           'the row-config cell is keyed by package#rowId as the patch declares')
       }
+      if (definition.name === 'main') {
+        assert.equal(definition.key, mod.PAGE_ID,
+          'the page panel is keyed by the rail row id it serves')
+      }
+      if (definition.name === 'sidebar.panellist') {
+        assert.equal(definition.id, mod.PAGE_ID,
+          'the rail row id equals the main panel key')
+        assert.equal(definition.order, 1, 'the rail row sits directly below the Plugins row (order 0)')
+        assert.equal(typeof definition.label, 'function', 'the rail label is a thunk the shell re-reads')
+        assert.equal(definition.label(), mod.DICTS.zh.nav, 'the label is the section label')
+      }
       renderedBySeat.set(definition.name, render)
-      return () => renderedBySeat.delete(definition.name)
+      return () => {
+        disposedOrder.push(definition.name)
+        renderedBySeat.delete(definition.name)
+      }
     },
   }
-  const ctx = { slots, logger: { warn: (message) => { throw new Error(message) } } }
+  const ctx = {
+    slots,
+    logger: { warn: (message) => { throw new Error(message) } },
+    get: (key) => key === 'layout' ? layout : undefined,
+  }
   const dispose = mod.apply(ctx)
   assert.equal(typeof seatSetups.get('conversation.input.left') === 'function' &&
     typeof renderedBySeat.get('conversation.input.left') === 'function', true,
@@ -928,13 +957,21 @@ function makeDocumentStub() {
   assert.equal(typeof seatSetups.get('plugins.row.config') === 'function' &&
     typeof renderedBySeat.get('plugins.row.config') === 'function', true,
     'the plugins.row.config keyed seat registered')
+  assert.equal(typeof seatSetups.get('main') === 'function' &&
+    typeof renderedBySeat.get('main') === 'function', true,
+    'the main panel registered once both seats were declared')
+  assert.equal(typeof seatSetups.get('sidebar.panellist') === 'function' &&
+    typeof renderedBySeat.get('sidebar.panellist') === 'function', true,
+    'the rail row registered beside its panel')
 
-  // One style tag per feature namespace: .wbe- selector + .wbx- market + .wbr- row config.
-  assert.equal(document.tags.length, 3, 'all three scoped style tags are injected')
+  // One style tag per feature namespace: .wbe- selector + .wbx- market + .wbr-
+  // row config + .wbp- page host.
+  assert.equal(document.tags.length, 4, 'all four scoped style tags are injected')
   assert.ok(document.tags.every((tag) => tag.dataset.plugin === 'dsh-workbuddy-expert'))
   assert.ok(document.tags.some((tag) => tag.textContent.includes('.wbe-btn')), 'the selector CSS rides one tag')
   assert.ok(document.tags.some((tag) => tag.textContent.includes('.wbx-chip')), 'the market CSS rides another tag')
   assert.ok(document.tags.some((tag) => tag.textContent.includes('.wbr-input')), 'the row-config CSS rides the third tag')
+  assert.ok(document.tags.some((tag) => tag.textContent.includes('.wbp-host')), 'the page-host CSS rides the fourth tag')
 
   const tree = renderedBySeat.get('conversation.input.left')({ session: { id: 's' } })
   assert.equal(tree.type, mod.ExpertSelector, 'the composer seat renders the selector component')
@@ -947,17 +984,87 @@ function makeDocumentStub() {
   assert.equal(rowSummary.type, mod.RowConfigPage, 'the keyed seat renders the row-config component')
   assert.equal(rowSummary.props.view, 'summary', 'the dispatch view rides the props')
 
+  // The page door renders the SAME market page inside the page-host wrapper.
+  const pageDoor = renderedBySeat.get('main')()
+  assert.equal(pageDoor.type, 'div')
+  assert.equal(pageDoor.props.className, 'wbp-host', 'the panel owns the scroll container')
+  assert.equal(pageDoor.children[0].type, mod.MarketPage, 'the page door renders the market page')
+
+  // The rail glyph is a decorative currentColor svg sized by the shell.
+  const iconDoor = renderedBySeat.get('sidebar.panellist')({ size: 20, active: true })
+  assert.equal(iconDoor.type, mod.PageIcon, 'the rail row renders the page glyph')
+  const icon = mod.PageIcon({ size: 20, active: true })
+  assert.equal(icon.type, 'svg')
+  assert.equal(icon.props.width, 20, 'the glyph takes the rail size')
+  assert.equal(icon.props['aria-hidden'], 'true', 'the label on the slot entry is the accessible name')
+  assert.equal(icon.props.style.opacity, 1, 'the selected state is reflected')
+
+  // activeMainPanelId(): the one probe of layout.panelInfo, every gap → null.
+  assert.equal(mod.activeMainPanelId({ panelInfo: { getSnapshot: () => ({ activePanelId: 'conversation' }) } }),
+    'conversation', 'the helper returns another panel id unchanged')
+  assert.equal(mod.activeMainPanelId({}), null, 'a layout without panelInfo answers null')
+  assert.equal(mod.activeMainPanelId({ panelInfo: null }), null, 'a null panelInfo answers null')
+  assert.equal(mod.activeMainPanelId(null), null, 'a missing layout answers null')
+  assert.equal(mod.activeMainPanelId({ panelInfo: { getSnapshot() { throw new Error('gone') } } }),
+    null, 'a throwing snapshot answers null')
+
   dispose()
   assert.equal(document.tags.length, 0, 'the disposer removes every style tag')
   assert.equal(renderedBySeat.size, 0, 'the disposer drops every slot registration')
+  assert.deepEqual(disposedOrder.slice(-2), ['sidebar.panellist', 'main'],
+    'release order: the rail row goes before its panel')
+  assert.deepEqual(selectedPanels, [null],
+    'an active page door hands the frame back to the Conversation on release')
 
   // Re-apply after dispose is idempotent (fresh tags, fresh registrations).
+  const beforeSecondDispose = selectedPanels.length
   const dispose2 = mod.apply(ctx)
-  assert.equal(document.tags.length, 3)
+  assert.equal(document.tags.length, 4)
+  assert.equal(renderedBySeat.size, 5, 'the pair re-registers together')
+  // A door released while ANOTHER main panel is active must not steal the
+  // frame back to the Conversation.
+  layout.panelInfo = { getSnapshot: () => ({ activePanelId: 'conversation' }) }
   dispose2()
+  assert.equal(document.tags.length, 0)
+  assert.equal(selectedPanels.length, beforeSecondDispose,
+    'a door released while another panel is active is left untouched')
+
+  // The same holds when the host exposes no panelInfo at all.
+  layout.panelInfo = undefined
+  const dispose3 = mod.apply(ctx)
+  dispose3()
+  assert.equal(selectedPanels.length, beforeSecondDispose,
+    'a host without panelInfo lets the frame own the fallback')
+}
+
+// A host that declares only ONE of the two seats (or neither) must keep the
+// three original seats and register no page door: the pair is atomic.
+function assertPageDoorNeedsBothSeats (declared) {
+  const document = makeDocumentStub()
+  sandbox.document = document
+  const registered = []
+  const slots = {
+    inject(seat, setup) {
+      if ((seat === 'main' || seat === 'sidebar.panellist') && !declared.includes(seat)) return () => {}
+      const off = setup()
+      return () => { if (typeof off === 'function') off() }
+    },
+    register(definition) {
+      registered.push(definition.name)
+      return () => {}
+    },
+  }
+  const dispose = mod.apply({ slots, logger: { warn: () => {} }, get: () => undefined })
+  assert.deepEqual(registered, ['conversation.input.left', 'settings.section', 'plugins.row.config'],
+    `the page door stays unregistered with [${declared.join(', ') || 'no seats'}] declared`)
+  assert.equal(document.tags.length, 4, 'the page stylesheet still ships (unconditional tag, like its siblings)')
+  dispose()
   assert.equal(document.tags.length, 0)
   delete sandbox.document
 }
+assertPageDoorNeedsBothSeats([])
+assertPageDoorNeedsBothSeats(['main'])
+assertPageDoorNeedsBothSeats(['sidebar.panellist'])
 
 // ── 5b. the row configuration component machine ─────────────────────────────
 

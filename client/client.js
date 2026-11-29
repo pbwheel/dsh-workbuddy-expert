@@ -56,6 +56,12 @@
  * project-wide chip/danger color convention. One wrapper, one shared zh/en
  * dict (merged keys), one style-block namespace per feature (.wbe- selector,
  * .wbx- market).
+ *
+ * The sidebar page gives that page a second door: a global panel icon in the
+ * left rail (sidebar.panellist) opening the same MarketPage as a first-class
+ * page in the central column (main), directly below the host's Plugins row.
+ * The settings section stays — a host without the rail keeps it as its only
+ * way in — and the pair mounts only when both seats are declared.
  */
 window.__ModuleLoader__.load({ id: "dsh-workbuddy-expert", factory: (require) => {
 var module = { exports: {} }; var exports = module.exports;
@@ -179,23 +185,30 @@ var CSS = `
 `
 
 /**
- * Inject the scoped stylesheet, idempotently. Returns the tag THIS call
+ * Inject one scoped stylesheet, idempotently. Returns the tag THIS call
  * created (the caller's disposer owns removing it), or null when a tag is
  * already present from a sibling apply of the same module instance.
+ *
+ * One helper for every feature namespace: the tag id is the only thing that
+ * separates them, so a new surface cannot drift from its siblings.
  */
-function ensureStyle () {
+function ensureCssTag (tagId, css) {
   if (typeof document === 'undefined' || document === null) return null
-  var tagId = NS + '/selector.css'
   if (document.querySelector('style[data-plugin-css="' + tagId + '"]') !== null) return null
   var tag = document.createElement('style')
   tag.dataset.plugin = NS
   tag.dataset.pluginCss = tagId
-  tag.textContent = CSS
+  tag.textContent = css
   document.head.appendChild(tag)
   return tag
 }
 
-/** Remove a tag ensureStyle() created; absent-safe. */
+/** The selector stylesheet (.wbe-). */
+function ensureStyle () {
+  return ensureCssTag(NS + '/selector.css', CSS)
+}
+
+/** Remove a tag ensureCssTag() created; absent-safe. */
 function removeStyle (tag) {
   if (tag === null || tag === undefined) return
   tag.remove()
@@ -435,19 +448,11 @@ var MARKET_CSS = `
 `
 
 /**
- * Inject the market stylesheet — the selector twin's pattern under a SECOND
+ * The market stylesheet (.wbx-) — the selector twin's pattern under a SECOND
  * tag id, so the two features' style blocks live and die independently.
  */
 function ensureMarketStyle () {
-  if (typeof document === 'undefined' || document === null) return null
-  var tagId = NS + '/market.css'
-  if (document.querySelector('style[data-plugin-css="' + tagId + '"]') !== null) return null
-  var tag = document.createElement('style')
-  tag.dataset.plugin = NS
-  tag.dataset.pluginCss = tagId
-  tag.textContent = MARKET_CSS
-  document.head.appendChild(tag)
-  return tag
+  return ensureCssTag(NS + '/market.css', MARKET_CSS)
 }
 
 // ── the Plugins-page row configuration (plugins.row.config) ─────────────────
@@ -500,17 +505,94 @@ var ROW_CONFIG_CSS = `
 @media (prefers-reduced-motion: reduce) { .wbr-btn { transition: none; } }
 `
 
-/** The row-config stylesheet twin of ensureMarketStyle(). */
+/** The row-config stylesheet (.wbr-). */
 function ensureRowConfigStyle () {
-  if (typeof document === 'undefined' || document === null) return null
-  var tagId = NS + '/row-config.css'
-  if (document.querySelector('style[data-plugin-css="' + tagId + '"]') !== null) return null
-  var tag = document.createElement('style')
-  tag.dataset.plugin = NS
-  tag.dataset.pluginCss = tagId
-  tag.textContent = ROW_CONFIG_CSS
-  document.head.appendChild(tag)
-  return tag
+  return ensureCssTag(NS + '/row-config.css', ROW_CONFIG_CSS)
+}
+
+// ── the sidebar page (main + sidebar.panellist) ─────────────────────────────
+//
+// The market page's SECOND door: one icon in the global panel rail that opens
+// the same MarketPage as a page in the central column. The two seats are ONE
+// unit — a `sidebar.panellist` row addresses its `main` panel by id, so a row
+// without its panel throws on select and a panel without its row is
+// unreachable. They are therefore registered together (panel first) and
+// released together, and only once BOTH seats have been declared.
+//
+// Neither seat is added to this module's dsh.client.inject on purpose: the
+// layout shell owns them, slots.inject() waits for their declaration, and a
+// host without the rail (before the Plugins page moved to the sidebar) simply
+// never mounts this door — the settings section stays its way in. Declaring a
+// package a 0.2.0 host may not compose would cost the whole client instead.
+
+/** The panel key: `main` key and `sidebar.panellist` id must be equal. */
+var PAGE_ID = 'workbuddy-expert'
+
+/** The page-host namespace (.wbp-): its own tag like its siblings. */
+var PAGE_CSS = `
+/* A main panel receives a height, not a scroll container: this wrapper owns
+   the scroll, and clears the window chrome with the frame's own top
+   clearance (0 on hosts that never set it). */
+.wbp-host { box-sizing: border-box; display: flex; flex-direction: column;
+  height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: calc(28px + var(--dsh-frame-top-clearance, 0px)) 0 0; }
+/* MarketPage keeps its settings-section padding; on a full-width page it gets
+   a readable measure and the page's own gutters instead. */
+.wbp-host > .wbx-page { box-sizing: border-box; width: 100%; max-width: 1080px;
+  margin: 0 auto; padding: 24px 32px 48px; }
+@media (max-width: 720px) { .wbp-host > .wbx-page { padding: 16px 16px 32px; } }
+`
+
+/** The page-host stylesheet (.wbp-). */
+function ensurePageStyle () {
+  return ensureCssTag(NS + '/page.css', PAGE_CSS)
+}
+
+/**
+ * The rail's glyph: the bundle's stacked expert cards, flattened to a single
+ * currentColor mark so the rail's own hover/selected colors carry it in both
+ * themes (the multi-color icon.svg would ignore `active`). The rail supplies
+ * `size` and `active`; the accessible name lives on the slot entry's `label`,
+ * so the glyph itself stays decorative.
+ */
+function PageIcon (props) {
+  props = props || {}
+  var size = typeof props.size === 'number' && props.size > 0 ? props.size : 16
+  return el('svg', {
+    width: size,
+    height: size,
+    viewBox: '0 0 16 16',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    style: { display: 'block', opacity: props.active === true ? 1 : 0.8 }
+  },
+    el('rect', { x: 1.4, y: 4.6, width: 6.4, height: 8, rx: 1.8, fill: 'currentColor', opacity: 0.32 }),
+    el('rect', { x: 5.2, y: 2.4, width: 9.4, height: 10.2, rx: 2.2, fill: 'none',
+      stroke: 'currentColor', strokeWidth: 1.3 }),
+    el('path', { d: 'M7.8 6.3h4.4M7.8 8.7h3', fill: 'none', stroke: 'currentColor',
+      strokeWidth: 1.2, strokeLinecap: 'round' })
+  )
+}
+
+/**
+ * The frame's active `main` panel id, when the host exposes it.
+ *
+ * `panelInfo` is not part of `layout`'s public signature (dshmarket probes the
+ * same field), so this keeps the walk in one place and answers every gap —
+ * missing service, missing field, missing snapshot, a throwing snapshot — with
+ * null. The caller decides whether to act on the answer.
+ */
+function activeMainPanelId (layout) {
+  if (layout === undefined || layout === null || layout.panelInfo === undefined ||
+      layout.panelInfo === null || typeof layout.panelInfo.getSnapshot !== 'function') return null
+  try {
+    var snapshot = layout.panelInfo.getSnapshot()
+    return snapshot !== null && snapshot !== undefined && typeof snapshot.activePanelId === 'string'
+      ? snapshot.activePanelId
+      : null
+  } catch (error) {
+    return null
+  }
 }
 
 var React = require('react')
@@ -3009,15 +3091,93 @@ function apply (ctx) {
     })
   }))
 
-  // The scoped style tags are injected only after every registration
-  // succeeded (a failed apply must not leak them), and their removal joins
-  // the disposers — one namespace per feature, either can ship alone.
+  // The sidebar page: a rail row plus the `main` panel it selects, mounted as
+  // a pair once both seats exist. `main` is keyed by the row's id, so the two
+  // registrations share PAGE_ID.
+  var pageEntry = null
+  var seats = { main: false, rail: false }
+
+  function unmountPage () {
+    var mounted = pageEntry
+    if (mounted === null) return
+    pageEntry = null
+    // Leaving a selected panel id behind would make the frame dispatch a main
+    // key nobody renders. layout's documented fallback is the Conversation;
+    // activeMainPanelId() answers null on every unsupported host, which leaves
+    // the fallback to the frame.
+    try {
+      var layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+      if (activeMainPanelId(layout) === PAGE_ID && typeof layout.selectPanel === 'function') {
+        layout.selectPanel(null)
+      }
+    } catch (error) { /* the frame owns the fallback */ }
+    for (var i = mounted.length - 1; i >= 0; i--) {
+      try { mounted[i]() } catch (error) { /* already released */ }
+    }
+  }
+
+  function mountPage () {
+    if (pageEntry !== null || !seats.main || !seats.rail) return
+    var offs = []
+    try {
+      // The panel first: selecting a rail row whose main key is not registered
+      // throws inside layout.selectPanel.
+      var offPanel = slots.register({ name: 'main', key: PAGE_ID }, function () {
+        return el('div', { className: 'wbp-host' },
+          el(MarketPage, { t: t, getLocale: getLocale }))
+      })
+      if (typeof offPanel === 'function') offs.push(offPanel)
+      var offRow = slots.register({
+        name: 'sidebar.panellist',
+        id: PAGE_ID,
+        // Directly below the host's Plugins row (order 0). The market also asks
+        // for 1 and a tie is settled by registration order, so use 0.5 for a
+        // fixed seat above the market or 1.5 for one below it.
+        order: 1,
+        label: function () { return t('nav') },
+        locale: NS
+      }, function (owner) {
+        owner = owner || {}
+        return el(PageIcon, { size: owner.size, active: owner.active })
+      })
+      if (typeof offRow === 'function') offs.push(offRow)
+      pageEntry = offs
+    } catch (error) {
+      for (var i = offs.length - 1; i >= 0; i--) {
+        try { offs[i]() } catch (ignored) { /* already released */ }
+      }
+      pageEntry = null
+      if (ctx.logger && typeof ctx.logger.warn === 'function') {
+        ctx.logger.warn('dsh-workbuddy-expert: the sidebar page could not be registered; the rest of the plugin stays available')
+      }
+    }
+  }
+
+  // Opportunistic like every other seat: on a host without the rail neither
+  // inject fires, and the settings section remains the only way in. Each seat
+  // keeps its own flag; mountPage() runs only when both are set.
+  function watchPageSeat (seat, key) {
+    collect(slots.inject(seat, function () {
+      seats[key] = true
+      mountPage()
+      return function () { seats[key] = false; unmountPage() }
+    }))
+  }
+  watchPageSeat('main', 'main')
+  watchPageSeat('sidebar.panellist', 'rail')
+
+  // The scoped style tags are injected after the three apply-level seats are
+  // registered, and their removal joins the disposers — one namespace per
+  // feature, either can ship alone. The optional rail page contains its own
+  // registration failure in mountPage(), so it never blocks these tags.
   var styleTag = ensureStyle()
   collect(function () { removeStyle(styleTag) })
   var marketStyleTag = ensureMarketStyle()
   collect(function () { removeStyle(marketStyleTag) })
   var rowConfigStyleTag = ensureRowConfigStyle()
   collect(function () { removeStyle(rowConfigStyleTag) })
+  var pageStyleTag = ensurePageStyle()
+  collect(function () { removeStyle(pageStyleTag) })
 
   return function () {
     for (var i = 0; i < disposers.length; i++) disposers[i]()
@@ -3027,7 +3187,9 @@ function apply (ctx) {
 // Array-form inject only (object form means intercept config in this
 // cordis). 'slots' comes with the client runtime core; 'locale' is
 // provided by dsh-client-locale, composed through package.json
-// dsh.client.inject.
+// dsh.client.inject. The layout service is read through the documented
+// optional ctx.get('layout') in the page unmount path — never a hard inject,
+// so a host without layout cannot hold the rest of the client back.
 module.exports = { name: NS, inject: ['slots', 'locale'], apply: apply }
 // Extra exports for offline smoke checks (scripts/smoke-client.mjs); the
 // module loader treats unknown plugin keys as inert.
@@ -3077,5 +3239,11 @@ module.exports.ROW_CONFIG_CSS = ROW_CONFIG_CSS
 module.exports.ensureRowConfigStyle = ensureRowConfigStyle
 module.exports.RowConfigPage = RowConfigPage
 module.exports.RowConfigForm = RowConfigForm
+// The sidebar page, same loader-tolerant export pattern.
+module.exports.PAGE_ID = PAGE_ID
+module.exports.PAGE_CSS = PAGE_CSS
+module.exports.ensurePageStyle = ensurePageStyle
+module.exports.PageIcon = PageIcon
+module.exports.activeMainPanelId = activeMainPanelId
 return module.exports;
 } });
