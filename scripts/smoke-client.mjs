@@ -161,10 +161,11 @@ const zhKeys = Object.keys(mod.DICTS.zh).sort()
 assert.deepEqual(Object.keys(mod.DICTS.en).sort(), zhKeys, 'zh/en dictionaries stay key-aligned')
 assert.equal(typeof mod.apply, 'function')
 
-// A real interpolating zh translator for the component checks below.
-const zhDict = mod.DICTS.zh
-const t = (key, params) => (zhDict[key] ?? key).replace(/\{(\w+)\}/g, (whole, name2) =>
-  params && params[name2] !== undefined ? String(params[name2]) : whole)
+// A real interpolating translator for the component checks below: one
+// factory shared by both dictionaries (zh here, en in the modal section).
+const makeT = (dict) => (key, params) => (dict[key] ?? key).replace(/\{(\w+)\}/g, (whole, name) =>
+  params && params[name] !== undefined ? String(params[name]) : whole)
+const t = makeT(mod.DICTS.zh)
 
 // ── 3. pure derivations ──────────────────────────────────────────────────────
 
@@ -693,7 +694,12 @@ assert.deepEqual([...mod.categoryChipsOf([
 
 // Three-way stackable filters: status chip × category chip × search.
 const MARKET_TABLE = [
-  { id: 'solo-a', name: 'Solo A', zhName: '独甲', description: 'does a', pluginDir: 'plug-a', skills: [], teamSize: 1, category: '02-Engineering', installed: false },
+  { id: 'solo-a', name: 'Solo A', zhName: '独甲', description: 'does a', zhDescription: '中文完整描述，比卡片两行长得多。',
+    enName: 'Solo A Expert', displayNameZh: '独甲品牌', displayNameEn: 'Solo Brand', version: '2.2.0',
+    displayDescriptionEn: 'The complete English display description.',
+    tagsZh: ['工程', '测试'], tagsEn: ['Engineering', 'Testing'],
+    quickPromptsZh: ['帮我做 A'], quickPromptsEn: ['Help me with A'],
+    pluginDir: 'plug-a', skills: ['cut', 'write'], teamSize: 1, category: '02-Engineering', installed: false },
   { id: 'team-1', name: 'Member One', zhName: '成员一', description: 'first member', pluginDir: 'plug-team', skills: ['cut'], teamSize: 3, category: '04-DataAI', installed: true, updatable: true },
   { id: 'team-2', name: 'Member Two', zhName: '成员二', description: 'second member', pluginDir: 'plug-team', skills: [], teamSize: 3, category: '04-DataAI', installed: true },
   { id: 'corrupt-one', name: 'Corrupt', zhName: '坏档', description: 'corrupt export', pluginDir: 'plug-c', skills: [], teamSize: 1, installed: true, broken: true },
@@ -730,6 +736,76 @@ const groupStats = mod.groupStatsOf([{ installed: true }, { updatable: true }, {
 assert.equal(groupStats.installed, 2)
 assert.equal(groupStats.updatable, 2)
 assert.equal(groupStats.broken, 0)
+
+// ── 4c-bis. the read-only detail derivations ────────────────────────────────
+
+const DETAIL_EXPERT = {
+  id: 'wechat-miniprogram-expert',
+  name: 'wechat-miniprogram-expert',
+  zhName: '微信小程序开发专家',
+  enName: 'WeChat Mini Program Developer',
+  description: 'Use when asked to build a WeChat Mini Program.',
+  zhDescription: '精通微信小程序原生开发框架与微信生态。',
+  displayDescriptionEn: 'Builds native WeChat Mini Programs end to end.',
+  displayNameZh: '码小序',
+  displayNameEn: 'Minix',
+  tagsZh: ['小程序开发', '微信生态'],
+  tagsEn: ['Mini Program', 'WeChat'],
+  quickPromptsZh: ['帮我开发一个微信小程序'],
+  quickPromptsEn: ['Build a WeChat Mini Program'],
+  version: '2.2.0',
+  category: '02-Engineering',
+  skills: ['miniprogram'],
+  installed: true,
+}
+assert.equal(mod.detailTitleOf(DETAIL_EXPERT, 'zh'), '微信小程序开发专家 | 码小序', 'zh detail title: functional name | brand')
+assert.equal(mod.detailTitleOf(DETAIL_EXPERT, 'en'), 'WeChat Mini Program Developer | Minix', 'en detail title uses enName | displayNameEn')
+assert.equal(mod.detailTitleOf({ id: 'x', zhName: '同名', displayNameZh: '同名' }, 'zh'), '同名',
+  'equal functional/brand names collapse to one')
+assert.equal(mod.detailTitleOf({ id: 'x', name: 'Coder', displayNameEn: 'Brand' }, 'en'), 'Coder | Brand',
+  'en title falls back to the card name when enName is absent')
+assert.equal(mod.detailTitleOf({ id: 'x', displayNameZh: '只有品牌' }, 'zh'), 'x | 只有品牌',
+  'a brand-only title keeps the id fallback as the functional name')
+
+assert.equal(mod.detailDescriptionOf(DETAIL_EXPERT, 'zh'), '精通微信小程序原生开发框架与微信生态。')
+assert.equal(mod.detailDescriptionOf(DETAIL_EXPERT, 'en'), 'Builds native WeChat Mini Programs end to end.')
+assert.equal(mod.detailDescriptionOf({ description: 'base', zhDescription: '中文' }, 'en'), 'base',
+  'en description falls back to the base description before zh')
+assert.equal(mod.detailDescriptionOf({ zhDescription: '中文' }, 'en'), '中文',
+  'en description falls back to zh when no English/base text exists')
+assert.equal(mod.detailDescriptionOf({ description: 'base' }, 'zh'), 'base',
+  'zh description falls back to the base description')
+
+assert.deepEqual([...mod.detailTagsOf(DETAIL_EXPERT, 'zh')], ['小程序开发', '微信生态'])
+assert.deepEqual([...mod.detailTagsOf(DETAIL_EXPERT, 'en')], ['Mini Program', 'WeChat'])
+assert.deepEqual([...mod.detailTagsOf({ tagsZh: [], tagsEn: ['only en'] }, 'zh')], ['only en'],
+  'zh tags fall back to tagsEn')
+assert.deepEqual([...mod.detailTagsOf({ tagsZh: ['只有中文'] }, 'en')], ['只有中文'],
+  'en tags fall back to tagsZh')
+assert.deepEqual([...mod.detailTagsOf({ tagsZh: [' a ', '', 3, 'b'] }, 'zh')], ['a', 'b'],
+  'tag lists are trimmed, keep strings only, and preserve order')
+
+assert.deepEqual([...mod.detailPromptsOf(DETAIL_EXPERT, 'zh')], ['帮我开发一个微信小程序'])
+assert.deepEqual([...mod.detailPromptsOf(DETAIL_EXPERT, 'en')], ['Build a WeChat Mini Program'])
+assert.deepEqual([...mod.detailPromptsOf({ quickPromptsZh: [], quickPromptsEn: ['only en'] }, 'zh')], ['only en'],
+  'zh prompts fall back to quickPromptsEn')
+assert.deepEqual([...mod.detailPromptsOf({ quickPromptsZh: ['只有中文'] }, 'en')], ['只有中文'],
+  'en prompts fall back to quickPromptsZh')
+assert.deepEqual([...mod.detailPromptsOf({}, 'en')], [], 'a field-less card yields no prompts, not a crash')
+
+const brokenStatus = mod.detailStatusOf({ broken: true, installed: true }, t)
+assert.equal(brokenStatus.kind, 'bad', 'broken wins the status badge')
+assert.equal(brokenStatus.text, '导出损坏')
+const updStatus = mod.detailStatusOf({ installed: true, updatable: true }, t)
+assert.equal(updStatus.kind, 'upd')
+assert.equal(updStatus.text, '可更新')
+const okStatus = mod.detailStatusOf({ installed: true }, t)
+assert.equal(okStatus.kind, 'ok')
+assert.equal(okStatus.text, '已装')
+const noneStatus = mod.detailStatusOf({}, t)
+assert.equal(noneStatus.kind, 'none')
+assert.equal(noneStatus.text, '未安装')
+
 
 // ── 4d. the market page component machine over a scripted /api/state ────────
 
@@ -866,6 +942,108 @@ const MARKET_STATE = {
   assert.deepEqual(cardNodes().map((card) => findAll(card, (n) => n?.props?.className === 'wbx-id')[0].children[0]),
     ['team-1'], 'the zh query matches the zhName field')
   delete sandbox.fetch
+}
+
+// ── 4e. the read-only expert detail modal ───────────────────────────────────
+//
+// The card's description is the trigger; the modal is a role="dialog" panel
+// with aria-modal/labelledby and the host shortcut context, the full detail
+// payload, no action buttons at all, and a working close button. The offline
+// stub has no real DOM, so focus-trap / wheel-block behavior stays a manual
+// check (the component early-returns when `document` is undefined).
+{
+  const englishT = makeT(mod.DICTS.en)
+
+  const pageOf = (view) => expandTree(view.tree())[0]
+  const cardOf = (view, id) => findAll(pageOf(view), (n) => n.type === 'li' && n.props.className === 'wbx-card')
+    .find((card) => findAll(card, (n) => n.type === 'span' && n.props.className === 'wbx-id')[0].children[0] === id)
+  const descButtonOf = (view, id) => {
+    const card = cardOf(view, id)
+    assert.ok(card, `${id}: card rendered`)
+    return findAll(card, (n) => n.type === 'button' && n.props.className === 'wbx-desc wbx-desc-btn')[0]
+  }
+  const openDetail = (view, id) => {
+    const button = descButtonOf(view, id)
+    assert.ok(button, `${id}: the description renders as a detail button`)
+    assert.equal(button.props['aria-haspopup'], 'dialog', `${id}: the trigger advertises the dialog`)
+    button.props.onClick()
+    view.rerender()
+    return findAll(pageOf(view), (n) => n.props.role === 'dialog')[0]
+  }
+
+  const zhView = renderComponent(mod.MarketPage, { t, getLocale: () => 'zh', initialState: MARKET_STATE })
+  let dialog = openDetail(zhView, 'solo-a')
+  assert.ok(dialog, 'clicking the description opens a dialog')
+  assert.equal(dialog.props['aria-modal'], 'true')
+  assert.equal(dialog.props['data-shortcut-modal'], 'expert-detail', 'the host shortcut context is declared')
+  const dialogTitle = findAll(dialog, (n) => n.type === 'h2' && n.props.className === 'wbx-detail-title')[0]
+  assert.equal(dialog.props['aria-labelledby'], dialogTitle.props.id, 'aria-labelledby points at the title')
+  assert.equal(findAll(dialog, (n) => n.props.className === 'wbx-detail-body')[0].props.tabIndex, undefined,
+    'the scroll body is not tabbable: the close button is the only focusable element')
+  assert.ok(textOf(dialog).includes('独甲 | 独甲品牌'), 'zh title: functional name | brand')
+  assert.ok(textOf(dialog).includes('中文完整描述，比卡片两行长得多。'), 'the full zh description is shown')
+  assert.ok(textOf(dialog).includes('工程') && textOf(dialog).includes('测试'), 'tags render as chips')
+  assert.ok(textOf(dialog).includes('2.2.0'), 'version renders in the meta grid')
+  assert.ok(textOf(dialog).includes('工程开发'), 'the localized category renders')
+  assert.ok(textOf(dialog).includes('技能'), 'the skills label renders')
+  assert.ok(textOf(dialog).includes('2 个'), 'the skills count renders with the localized unit')
+  assert.ok(textOf(dialog).includes('帮我做 A'), 'quick prompts render')
+  assert.ok(textOf(dialog).includes('solo-a'), 'local id renders under 更多')
+  assert.ok(textOf(dialog).includes('plug-a'), 'the source plugin renders when it differs from the id')
+  assert.equal(findAll(dialog, (n) => typeof n.props?.className === 'string' &&
+    n.props.className.split(/\s+/).includes('wbx-btn')).length, 0,
+  'the modal contains no action buttons (read-only boundary)')
+
+  findAll(dialog, (n) => n.type === 'button' && n.props.className === 'wbx-detail-close')[0].props.onClick()
+  zhView.rerender()
+  assert.equal(findAll(pageOf(zhView), (n) => n.props.role === 'dialog').length, 0, 'the close button closes the modal')
+
+  // Broken card: the description slot carries the host reason; the modal
+  // REPLACES the description with it, mirroring the card.
+  dialog = openDetail(zhView, 'corrupt-one')
+  assert.ok(textOf(dialog).includes('清单缺失，请卸载重装'), 'the broken reason rides the modal')
+  assert.ok(!textOf(dialog).includes('corrupt export'),
+    'a broken card does not show the source description in the modal')
+  findAll(dialog, (n) => n.type === 'button' && n.props.className === 'wbx-detail-close')[0].props.onClick()
+  zhView.rerender()
+
+  // Field-less card: no tags section, no prompts heading, no empty titles.
+  dialog = openDetail(zhView, 'team-2')
+  assert.equal(findAll(dialog, (n) => n.props.className === 'wbx-detail-tags').length, 0,
+    'a tag-less card hides the whole chip row')
+  assert.ok(!textOf(dialog).includes(t('detailPrompts')), 'a prompt-less card hides the section heading')
+  assert.ok(textOf(dialog).includes(t('installedStamp')), 'the status badge still renders')
+  assert.ok(textOf(dialog).includes('—'), 'a missing version renders the dash, not an empty cell')
+  findAll(dialog, (n) => n.type === 'button' && n.props.className === 'wbx-detail-close')[0].props.onClick()
+  zhView.rerender()
+
+  // Card trigger edge cases: no description and no broken reason → no button;
+  // a broken card with no reason falls back to the export-broken stamp.
+  const emptyCardTree = expandTree({
+    type: mod.ExpertCard,
+    props: { t, expert: { id: 'empty-card', name: 'Empty', description: '', teamSize: 1 }, localeId: 'zh' },
+  })
+  assert.equal(findAll(emptyCardTree, (n) => n.type === 'button' && n.props.className === 'wbx-desc wbx-desc-btn').length, 0,
+    'an empty description renders no detail trigger')
+  const brokenCardTree = expandTree({
+    type: mod.ExpertCard,
+    props: {
+      t, localeId: 'zh',
+      expert: { id: 'broken-card', name: 'Broken', description: 'stale text', broken: true, teamSize: 1 },
+    },
+  })
+  const brokenBtn = findAll(brokenCardTree, (n) => n.type === 'button' && n.props.className === 'wbx-desc wbx-desc-btn')[0]
+  assert.ok(brokenBtn, 'a broken card keeps its clickable description slot')
+  assert.equal(textOf(brokenBtn), t('exportBrokenStamp'), 'an empty brokenReason falls back to the export-broken stamp')
+
+  // English locale: enName | displayNameEn and displayDescriptionEn.
+  const enView = renderComponent(mod.MarketPage, { t: englishT, getLocale: () => 'en', initialState: MARKET_STATE })
+  dialog = openDetail(enView, 'solo-a')
+  assert.ok(textOf(dialog).includes('Solo A Expert | Solo Brand'), 'en title uses enName | displayNameEn')
+  assert.ok(textOf(dialog).includes('The complete English display description.'),
+    'en description prefers displayDescriptionEn')
+  assert.ok(textOf(dialog).includes('Engineering') && textOf(dialog).includes('Testing'), 'en tags render')
+  assert.ok(textOf(dialog).includes('Help me with A'), 'en quick prompts render')
 }
 
 delete sandbox.setTimeout

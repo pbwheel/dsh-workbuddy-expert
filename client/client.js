@@ -335,6 +335,16 @@ var MARKET_CSS = `
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wbx-desc { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary, inherit);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* The description IS the detail trigger: reset the button chrome, keep the
+   card body's two-line clamp, and let hover/focus expose the affordance. */
+.wbx-desc-btn { appearance: none; -webkit-appearance: none; display: -webkit-box; width: 100%;
+  box-sizing: border-box; padding: 0; border: 0; background: transparent; text-align: left;
+  font-family: inherit; font-size: 12px; font-weight: inherit; line-height: 1.5;
+  color: var(--dsw-alias-label-secondary, inherit); cursor: pointer; }
+.wbx-desc-btn:hover { color: var(--dsw-alias-brand-primary, #4f6ef7);
+  text-decoration: underline; text-underline-offset: 2px; }
+.wbx-desc-btn:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, currentColor);
+  outline-offset: 2px; border-radius: 4px; }
 .wbx-badges { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .wbx-badge { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   box-sizing: border-box; padding: 2px 7px; font-size: 10px; line-height: 1.5; border-radius: 999px;
@@ -355,6 +365,79 @@ var MARKET_CSS = `
 .wbx-mark[data-kind="upd"] { color: var(--dsw-alias-brand-primary, #4f6ef7); }
 .wbx-mark[data-kind="bad"] { color: var(--dsw-alias-state-warn-primary, #c77700); }
 .wbx-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* ── the read-only expert detail modal ───────────────────────────────────── */
+/* Fixed overlay at the MarketPage root: paints above the grid under both the
+   settings body-portal modal and the sidebar page host. The mask token is the
+   theme's own; the panel is a solid surface so the market stays invisible
+   behind the content. */
+.wbx-detail-overlay { position: fixed; inset: 0; z-index: 1000; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .45)); }
+.wbx-detail-panel { position: relative; display: flex; flex-direction: column; box-sizing: border-box;
+  width: min(640px, 100%); max-height: min(84vh, 760px); overflow: hidden; outline: none;
+  border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.28));
+  background: ${SOLID_SURFACE}; color: var(--dsw-alias-label-primary, inherit);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .28); }
+.wbx-detail-head { display: flex; align-items: flex-start; gap: 12px;
+  padding: 16px 44px 14px 18px; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.18)); }
+.wbx-detail-avatar { width: 56px; height: 56px; flex: none; border-radius: 14px; object-fit: cover;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 28px; line-height: 1;
+  background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,.18)); }
+.wbx-detail-head-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wbx-detail-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35;
+  color: var(--dsw-alias-label-primary, inherit); overflow-wrap: anywhere; }
+.wbx-detail-id { font-family: ${MONO}; font-size: 11px; line-height: 1.4;
+  color: var(--dsw-alias-label-tertiary, inherit); overflow-wrap: anywhere; }
+.wbx-detail-status { align-self: flex-start; margin-top: 2px; padding: 1px 8px; border-radius: 999px;
+  font-size: 10px; line-height: 1.6; white-space: nowrap;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.3)); color: var(--dsw-alias-label-tertiary, inherit); }
+.wbx-detail-status[data-kind="ok"] { color: var(--dsw-alias-state-success-primary, #2e9e5b);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2e9e5b) 45%, transparent); }
+.wbx-detail-status[data-kind="upd"] { color: var(--dsw-alias-brand-primary, #4f6ef7);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f6ef7) 45%, transparent); }
+.wbx-detail-status[data-kind="bad"] { color: var(--dsw-alias-state-warn-primary, #c77700);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #c77700) 45%, transparent); }
+.wbx-detail-close { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0;
+  border-radius: 8px; background: transparent; cursor: pointer; font-size: 18px; line-height: 1;
+  color: var(--dsw-alias-label-tertiary, inherit); }
+.wbx-detail-close:hover { background: var(--dsw-interactive-bg-hover, rgba(127,127,127,.1));
+  color: var(--dsw-alias-label-primary, inherit); }
+.wbx-detail-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 20px;
+  overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.wbx-detail-desc { margin: 0; font-size: 13px; line-height: 1.7; white-space: pre-wrap;
+  overflow-wrap: anywhere; color: var(--dsw-alias-label-secondary, inherit); }
+.wbx-detail-broken { color: var(--dsw-alias-state-warn-primary, #c77700); }
+.wbx-detail-muted { color: var(--dsw-alias-label-tertiary, inherit); }
+.wbx-detail-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.wbx-detail-tag { max-width: 100%; padding: 2px 9px; font-size: 11px; line-height: 1.6; border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.3));
+  color: var(--dsw-alias-label-secondary, inherit); overflow-wrap: anywhere; }
+.wbx-detail-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wbx-detail-meta-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l1, rgba(127,127,127,.22)); border-radius: 10px; }
+.wbx-detail-meta-value { font-family: ${MONO}; font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary, inherit); overflow-wrap: anywhere; }
+.wbx-detail-meta-label { font-size: 10px; line-height: 1.5; color: var(--dsw-alias-label-tertiary, inherit); }
+.wbx-detail-section { display: flex; flex-direction: column; gap: 6px; }
+.wbx-detail-section-title { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.5;
+  color: var(--dsw-alias-label-primary, inherit); }
+.wbx-detail-prompts { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.wbx-detail-prompt { font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-secondary, inherit); }
+.wbx-detail-prompt::before { content: '“'; color: var(--dsw-alias-label-tertiary, inherit); }
+.wbx-detail-prompt::after { content: '”'; color: var(--dsw-alias-label-tertiary, inherit); }
+.wbx-detail-more-row { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
+.wbx-detail-more-label { flex: none; min-width: 56px; font-size: 11px; line-height: 1.6;
+  color: var(--dsw-alias-label-tertiary, inherit); }
+.wbx-detail-more-value { font-family: ${MONO}; font-size: 11px; line-height: 1.6;
+  color: var(--dsw-alias-label-secondary, inherit); overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .wbx-detail-overlay { padding: 12px; align-items: stretch; }
+  .wbx-detail-panel { width: 100%; max-height: calc(100vh - 24px); }
+  .wbx-detail-meta { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* The card's action corner: top-right, revealed on card hover — or on
    focus-within, so keyboard users tabbing into the buttons see them. Its
@@ -438,7 +521,7 @@ var MARKET_CSS = `
 
 /* ── quality floor: visible keyboard focus, calm motion ──────────────────── */
 .wbx-btn:focus-visible, .wbx-chip:focus-visible, .wbx-search:focus-visible, .wbx-path-input:focus-visible,
-.wbx-warns-toggle:focus-visible, .wbx-group-head:focus-visible {
+.wbx-warns-toggle:focus-visible, .wbx-group-head:focus-visible, .wbx-detail-close:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary, currentColor); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .wbx-skel-card { animation: none; }
@@ -699,6 +782,19 @@ var DICTS = {
     installedCount: '已装 {n}',
     updatableCount: '可更新 {n}',
     brokenCount: '损坏 {n}',
+    // ── the read-only expert detail modal (the card description opens it) ───
+    detailVersion: '版本',
+    detailCategory: '分类',
+    detailSkills: '技能',
+    detailSkillsValue: '{n} 个',
+    detailPrompts: '专家帮你做',
+    detailMore: '更多',
+    detailLocalId: '本地 ID',
+    detailSource: '来源',
+    detailStatus: '状态',
+    detailNotInstalled: '未安装',
+    detailClose: '关闭',
+    detailNoDescription: '无描述',
     // ── the Plugins-page row configuration (plugins.row.config) ─────────────
     rowConfigSummary: 'WorkBuddy 专家源目录与导入设置',
     rowConfigUnavailable: '配置表单不可用：需要本插件处于启用状态且其 Config 架构已加载（DSH 0.2 设置模型）。',
@@ -812,6 +908,19 @@ var DICTS = {
     installedCount: '{n} installed',
     updatableCount: '{n} updatable',
     brokenCount: '{n} broken',
+    // ── the read-only expert detail modal (the card description opens it) ───
+    detailVersion: 'Version',
+    detailCategory: 'Category',
+    detailSkills: 'Skills',
+    detailSkillsValue: '{n}',
+    detailPrompts: 'What this expert does',
+    detailMore: 'More',
+    detailLocalId: 'Local ID',
+    detailSource: 'Source',
+    detailStatus: 'Status',
+    detailNotInstalled: 'Not installed',
+    detailClose: 'Close',
+    detailNoDescription: 'No description',
     // ── the Plugins-page row configuration (plugins.row.config) ─────────────
     rowConfigSummary: 'WorkBuddy expert source directory and import settings',
     rowConfigUnavailable: 'Configuration form unavailable: the plugin must be enabled with its Config schema loaded (DSH 0.2 settings model).',
@@ -1658,6 +1767,88 @@ function localeDescriptionOf (expert, localeId) {
   return localePick(strOf(expert.zhDescription), strOf(expert.description), localeId)
 }
 
+/**
+ * A broken card's description-slot text: the host's broken reason, falling
+ * back to the broken stamp. Called only in the `expert.broken === true`
+ * branch — both the card and the detail modal show this INSTEAD of the
+ * (possibly stale) source description, so the two slots never disagree.
+ */
+function brokenTextOf (expert, t) {
+  var reason = strOf(expert.brokenReason)
+  return reason !== '' ? reason : t('exportBrokenStamp')
+}
+
+// ── the read-only detail modal's pure derivations ───────────────────────────
+//
+// The market card only has room for a two-line description; the detail modal
+// reads the SAME bilingual snapshot but with the wider field set the scanner
+// carries from plugin.json (enName / displayName / displayDescription /
+// tags / quickPrompts / version). Every helper is tolerant of the old payload
+// shape: missing fields fall back across languages and then to the fields the
+// card already used, never to `undefined`.
+
+/** One locale's list field: strings only, trimmed, blanks dropped, order kept. */
+function stringListOf (value) {
+  var list = []
+  if (!Array.isArray(value)) return list
+  for (var i = 0; i < value.length; i++) {
+    var item = strOf(value[i])
+    if (item !== '') list.push(item)
+  }
+  return list
+}
+
+/** A bilingual list field under one UI language, falling back across. */
+function detailListOf (expert, zhKey, enKey, localeId) {
+  var zh = stringListOf(expert[zhKey])
+  var en = stringListOf(expert[enKey])
+  return localeId === 'zh' ? (zh.length > 0 ? zh : en) : (en.length > 0 ? en : zh)
+}
+
+/** The detail title's functional name: localized name, card-name fallback. */
+function detailNameOf (expert, localeId) {
+  var localized = localeId === 'zh' ? strOf(expert.zhName) : strOf(expert.enName)
+  return localized !== '' ? localized : localeNameOf(expert, localeId)
+}
+
+/** The detail title's brand name ('' when the source carried none). */
+function detailBrandOf (expert, localeId) {
+  return localeId === 'zh' ? strOf(expert.displayNameZh) : strOf(expert.displayNameEn)
+}
+
+/** `功能名 | 品牌名`, collapsed to one when the two are equal or either is empty. */
+function detailTitleOf (expert, localeId) {
+  var name = detailNameOf(expert, localeId)
+  var brand = detailBrandOf(expert, localeId)
+  if (brand === '' || brand === name) return name
+  return name !== '' ? name + ' | ' + brand : brand
+}
+
+/** The full description: zh → base; en → displayDescriptionEn → base → zh. */
+function detailDescriptionOf (expert, localeId) {
+  if (localeId === 'zh') return localeDescriptionOf(expert, 'zh')
+  var displayEn = strOf(expert.displayDescriptionEn)
+  return displayEn !== '' ? displayEn : localeDescriptionOf(expert, 'en')
+}
+
+/** The tag chips under one UI language (cross-language fallback). */
+function detailTagsOf (expert, localeId) {
+  return detailListOf(expert, 'tagsZh', 'tagsEn', localeId)
+}
+
+/** The quick-prompt rows under one UI language (cross-language fallback). */
+function detailPromptsOf (expert, localeId) {
+  return detailListOf(expert, 'quickPromptsZh', 'quickPromptsEn', localeId)
+}
+
+/** The header status badge: broken → updatable → installed → not installed. */
+function detailStatusOf (expert, t) {
+  if (expert.broken === true) return { kind: 'bad', text: t('exportBrokenStamp') }
+  if (expert.updatable === true) return { kind: 'upd', text: t('updatableStamp') }
+  if (expert.installed === true) return { kind: 'ok', text: t('installedStamp') }
+  return { kind: 'none', text: t('detailNotInstalled') }
+}
+
 /** Team card = the source plugin directory holds more than one agent file. */
 function isTeam (expert) {
   return typeof expert.teamSize === 'number' && expert.teamSize > 1
@@ -1957,6 +2148,239 @@ function AvatarFace (props) {
   return el('span', { className: props.glyphClass, 'aria-hidden': 'true' }, AVATAR_EMOJI)
 }
 
+/** The focusable descendants of one modal root, in DOM order. */
+function focusablesIn (root) {
+  if (root === null || root === undefined || typeof root.querySelectorAll !== 'function') return []
+  var nodes = root.querySelectorAll(
+    'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]')
+  var list = []
+  for (var i = 0; i < nodes.length; i++) {
+    if (nodes[i] !== null && nodes[i] !== undefined && nodes[i].tabIndex !== -1) list.push(nodes[i])
+  }
+  return list
+}
+
+// Two MarketPages can coexist (the settings section and the sidebar page), so
+// a title id derived from the expert id alone could collide. One counter per
+// bundle gives every open panel a unique aria-labelledby target.
+var detailTitleSeq = 0
+
+/**
+ * The read-only expert detail modal: the card's two-line description is the
+ * trigger; this surface shows the full description, tags, the version /
+ * category / skills grid, the quick prompts, and the local id / source under
+ * 更多. ZERO action buttons — install / update / uninstall stay on the card
+ * corner. The only control is the close button (plus Esc and the overlay);
+ * that button is the modal's single focusable element, so the Tab wrap
+ * degenerates to keeping focus on it. No react-dom, no portal: the overlay
+ * is `position: fixed`
+ * and renders at the MarketPage root, which works under both the settings
+ * modal and the `.wbp-host` sidebar page.
+ *
+ * The effect owns the modal's global behavior:
+ *   - Esc at document CAPTURE: preventDefault first so the host settings
+ *     modal's own Esc handler stands down (it reads defaultPrevented);
+ *     `repeat` / IME composition / Shift+Esc never close.
+ *   - Tab at document CAPTURE too, so the host's bubble-phase modal focus
+ *     wrap (defaultPrevented guard) lets this modal own the cycle.
+ *   - wheel / touchmove NATIVE + non-passive on the overlay: only the modal
+ *     body scrolls, the background `.options` / `.wbp-host` stays put; the
+ *     body's `overscroll-behavior: contain` stops edge chaining.
+ *   - focus moves to the close button on open and back to the trigger on
+ *     unmount (document may be absent in the offline smoke — early return).
+ */
+function ExpertDetail (props) {
+  var t = props.t
+  var expert = props.expert !== null && typeof props.expert === 'object' ? props.expert : {}
+  var localeId = props.localeId
+  var overlayRef = React.useRef(null)
+  var panelRef = React.useRef(null)
+  var bodyRef = React.useRef(null)
+  var closeRef = React.useRef(null)
+  var onCloseRef = React.useRef(props.onClose)
+  onCloseRef.current = props.onClose
+
+  function requestClose () {
+    if (typeof onCloseRef.current === 'function') onCloseRef.current()
+  }
+
+  React.useEffect(function () {
+    if (typeof document === 'undefined') return undefined
+    var previous = document.activeElement
+    var overlay = overlayRef.current
+    var panel = panelRef.current
+    var body = bodyRef.current
+    var closeButton = closeRef.current
+
+    if (closeButton !== null && closeButton !== undefined && typeof closeButton.focus === 'function') {
+      closeButton.focus()
+    }
+
+    function onKeyDown (event) {
+      if (event === null || event === undefined) return
+      if (event.key === 'Escape') {
+        // Capture-phase preventDefault disarms the host settings modal; an
+        // invalid Esc (repeat / IME / Shift) still swallows it.
+        event.preventDefault()
+        if (event.repeat === true || event.isComposing === true || event.shiftKey === true) return
+        requestClose()
+        return
+      }
+      if (event.key !== 'Tab' || panel === null || panel === undefined) return
+      var focusables = focusablesIn(panel)
+      if (focusables.length === 0) {
+        event.preventDefault()
+        return
+      }
+      var first = focusables[0]
+      var last = focusables[focusables.length - 1]
+      var active = document.activeElement
+      var inside = active !== null && active !== undefined && typeof panel.contains === 'function' &&
+        panel.contains(active)
+      var activeIndex = focusables.indexOf(active)
+      if (focusables.length === 1) {
+        // One focusable: Tab wraps onto itself.
+        event.preventDefault()
+        if (typeof first.focus === 'function') first.focus()
+        return
+      }
+      if (event.shiftKey === true) {
+        if (!inside || active === first || activeIndex === -1) {
+          event.preventDefault()
+          if (typeof last.focus === 'function') last.focus()
+        }
+      } else if (!inside || active === last || activeIndex === -1) {
+        event.preventDefault()
+        if (typeof first.focus === 'function') first.focus()
+      }
+    }
+
+    function blockScroll (event) {
+      if (event === null || event === undefined) return
+      var target = event.target
+      if (body !== null && body !== undefined && target !== null && target !== undefined &&
+          typeof body.contains === 'function' && body.contains(target)) return
+      event.preventDefault()
+    }
+
+    document.addEventListener('keydown', onKeyDown, true)
+    if (overlay !== null && overlay !== undefined && typeof overlay.addEventListener === 'function') {
+      overlay.addEventListener('wheel', blockScroll, { passive: false })
+      overlay.addEventListener('touchmove', blockScroll, { passive: false })
+    }
+    return function () {
+      document.removeEventListener('keydown', onKeyDown, true)
+      if (overlay !== null && overlay !== undefined && typeof overlay.removeEventListener === 'function') {
+        overlay.removeEventListener('wheel', blockScroll)
+        overlay.removeEventListener('touchmove', blockScroll)
+      }
+      try {
+        if (previous !== null && previous !== undefined && typeof previous.focus === 'function') previous.focus()
+      } catch (error) { /* the trigger may have left the DOM */ }
+    }
+  }, [])
+
+  var titleIdRef = React.useRef(null)
+  if (titleIdRef.current === null) {
+    detailTitleSeq += 1
+    titleIdRef.current = 'wbx-detail-title-' + detailTitleSeq + '-' + strOf(expert.id)
+  }
+  var titleId = titleIdRef.current
+  var title = detailTitleOf(expert, localeId)
+  // A broken card's description slot carries its host reason, mirroring the
+  // card — the source description may no longer match the broken export.
+  var descText = expert.broken === true ? brokenTextOf(expert, t) : detailDescriptionOf(expert, localeId)
+  var tags = detailTagsOf(expert, localeId)
+  var prompts = detailPromptsOf(expert, localeId)
+  var status = detailStatusOf(expert, t)
+  var version = strOf(expert.version)
+  var category = categoryLabelOf(categoryOf(expert), localeId)
+  var skills = Array.isArray(expert.skills) ? expert.skills : []
+  var localId = strOf(expert.id)
+  var sourceLabel = strOf(expert.pluginDir)
+
+  var rows = []
+  if (descText !== '') {
+    rows.push(el('p', {
+      key: 'desc',
+      className: expert.broken === true ? 'wbx-detail-desc wbx-detail-broken' : 'wbx-detail-desc'
+    }, descText))
+  } else {
+    rows.push(el('p', { key: 'no-desc', className: 'wbx-detail-desc wbx-detail-muted' }, t('detailNoDescription')))
+  }
+  if (tags.length > 0) {
+    rows.push(el('div', { key: 'tags', className: 'wbx-detail-tags' },
+      tags.map(function (tag, index) {
+        return el('span', { key: index, className: 'wbx-detail-tag' }, tag)
+      })))
+  }
+  rows.push(el('div', { key: 'meta', className: 'wbx-detail-meta' },
+    el('div', { className: 'wbx-detail-meta-cell' },
+      el('span', { className: 'wbx-detail-meta-value' }, version !== '' ? version : '—'),
+      el('span', { className: 'wbx-detail-meta-label' }, t('detailVersion'))),
+    el('div', { className: 'wbx-detail-meta-cell' },
+      el('span', { className: 'wbx-detail-meta-value' }, category !== '' ? category : '—'),
+      el('span', { className: 'wbx-detail-meta-label' }, t('detailCategory'))),
+    el('div', { className: 'wbx-detail-meta-cell' },
+      el('span', { className: 'wbx-detail-meta-value' }, t('detailSkillsValue', { n: skills.length })),
+      el('span', { className: 'wbx-detail-meta-label' }, t('detailSkills')))))
+  if (prompts.length > 0) {
+    rows.push(el('section', { key: 'prompts', className: 'wbx-detail-section' },
+      el('h3', { className: 'wbx-detail-section-title' }, t('detailPrompts')),
+      el('ul', { className: 'wbx-detail-prompts' },
+        prompts.map(function (prompt, index) {
+          return el('li', { key: index, className: 'wbx-detail-prompt' }, prompt)
+        }))))
+  }
+  if (localId !== '' || (sourceLabel !== '' && sourceLabel !== localId)) {
+    var moreRows = []
+    if (localId !== '') {
+      moreRows.push(el('div', { key: 'id', className: 'wbx-detail-more-row' },
+        el('span', { className: 'wbx-detail-more-label' }, t('detailLocalId')),
+        el('span', { className: 'wbx-detail-more-value' }, localId)))
+    }
+    if (sourceLabel !== '' && sourceLabel !== localId) {
+      moreRows.push(el('div', { key: 'source', className: 'wbx-detail-more-row' },
+        el('span', { className: 'wbx-detail-more-label' }, t('detailSource')),
+        el('span', { className: 'wbx-detail-more-value' }, sourceLabel)))
+    }
+    rows.push(el('section', { key: 'more', className: 'wbx-detail-section' },
+      el('h3', { className: 'wbx-detail-section-title' }, t('detailMore')), moreRows))
+  }
+
+  return el('div', {
+    className: 'wbx-detail-overlay',
+    ref: overlayRef,
+    onClick: function (event) {
+      if (event !== null && event !== undefined && event.target === event.currentTarget) requestClose()
+    }
+  },
+    el('div', {
+      className: 'wbx-detail-panel',
+      ref: panelRef,
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': titleId,
+      'data-shortcut-modal': 'expert-detail',
+      tabIndex: -1
+    },
+      el('header', { className: 'wbx-detail-head' },
+        el(AvatarFace, { expert: expert, imgClass: 'wbx-detail-avatar', glyphClass: 'wbx-detail-avatar' }),
+        el('div', { className: 'wbx-detail-head-main' },
+          el('h2', { className: 'wbx-detail-title', id: titleId }, title),
+          localId !== '' ? el('span', { className: 'wbx-detail-id' }, localId) : null,
+          el('span', { className: 'wbx-detail-status', 'data-kind': status.kind, title: t('detailStatus') }, status.text)),
+        el('button', {
+          ref: closeRef,
+          type: 'button',
+          className: 'wbx-detail-close',
+          'aria-label': t('detailClose'),
+          title: t('detailClose'),
+          onClick: requestClose
+        }, '×')),
+      el('div', { className: 'wbx-detail-body', ref: bodyRef }, rows)))
+}
+
 /**
  * One expert card: avatar (PNG via avatarUrl; onError OR a PNG-less card
  * falls back to the static emoji), a locale-following name over the mono
@@ -1976,6 +2400,15 @@ function ExpertCard (props) {
   var avatar = el(AvatarFace, { expert: expert, imgClass: 'wbx-avatar', glyphClass: 'wbx-emoji' })
 
   var name = localeNameOf(expert, localeId)
+  // The description slot doubles as the detail trigger. A broken export shows
+  // its host reason there instead of the (possibly stale) source description;
+  // the modal reads the same brokenTextOf, so the two slots never disagree.
+  var descText = expert.broken === true
+    ? brokenTextOf(expert, t)
+    : localeDescriptionOf(expert, localeId)
+  var openDetail = function () {
+    if (typeof props.onOpenDetail === 'function') props.onOpenDetail(expert)
+  }
   var badges = []
   var pluginDir = strOf(expert.pluginDir)
   if (pluginDir !== '') {
@@ -2038,7 +2471,14 @@ function ExpertCard (props) {
       el('div', { className: 'wbx-card-title' },
         el('span', { className: 'wbx-name', title: name }, name),
         el('span', { className: 'wbx-id' }, strOf(expert.id)))),
-    el('p', { className: 'wbx-desc' }, localeDescriptionOf(expert, localeId)),
+    descText !== ''
+      ? el('button', {
+          className: 'wbx-desc wbx-desc-btn',
+          type: 'button',
+          'aria-haspopup': 'dialog',
+          onClick: openDetail
+        }, descText)
+      : null,
     badges.length > 0 ? el('div', { className: 'wbx-badges' }, badges) : null,
     marks.length > 0 ? el('div', { className: 'wbx-foot' },
       el('div', { className: 'wbx-status' }, marks)) : null)
@@ -2256,6 +2696,13 @@ function MarketPage (props) {
   var openGroupsState = React.useState({})
   var setOpenGroups = openGroupsState[1]
   var openGroups = openGroupsState[0]
+
+  // detailExpert: the merged card whose read-only detail modal is open
+  // (null = closed). The modal lives at the page root so both doorways
+  // (settings.section and the sidebar main panel) get it for free.
+  var detailExpertState = React.useState(null)
+  var setDetailExpert = detailExpertState[1]
+  var detailExpertPick = detailExpertState[0]
 
   // A config 409 SETTINGS_CONFLICT: { expected, actual }.
   var conflictState = React.useState(null)
@@ -2526,7 +2973,7 @@ function MarketPage (props) {
       if (card === null || typeof card !== 'object') continue
       expertIds[strOf(card.id)] = true
       cards.push(brokenById[strOf(card.id)] !== undefined
-        ? Object.assign({}, card, { broken: true })
+        ? Object.assign({}, card, { broken: true, brokenReason: strOf(brokenById[strOf(card.id)].reason) })
         : card)
     }
   }
@@ -2534,6 +2981,22 @@ function MarketPage (props) {
   var unmatchedBroken = brokenList.filter(function (entry) {
     return !expertIds[strOf(entry.id)]
   })
+
+  // Resolve the open detail card against the CURRENT merged table: a
+  // background refresh may update its status/description, or remove it —
+  // the modal must follow the table instead of pinning a stale snapshot.
+  var detailExpert = null
+  if (detailExpertPick !== null && typeof detailExpertPick === 'object') {
+    var detailId = strOf(detailExpertPick.id)
+    for (var di = 0; di < cards.length; di++) {
+      if (strOf(cards[di].id) === detailId) { detailExpert = cards[di]; break }
+    }
+  }
+  // A card that vanished from the table closes the modal for good — the next
+  // payload must not resurrect it when the same id happens to return.
+  React.useEffect(function () {
+    if (detailExpertPick !== null && detailExpert === null) setDetailExpert(null)
+  }, [detailExpertPick, detailExpert])
 
   var filtered = filterExperts(cards, filter, query, category)
 
@@ -2603,7 +3066,8 @@ function MarketPage (props) {
         key: strOf(expert.id), t: t, expert: expert, localeId: localeId,
         laneBusy: laneBusy, busyKey: busyKey, confirmKey: confirmKey,
         onActionConfirm: onActionConfirm, onCancelConfirm: onCancelConfirm,
-        onAction: onCardAction
+        onAction: onCardAction,
+        onOpenDetail: function (card) { setDetailExpert(card) }
       })
     }
     var items = []
@@ -2799,6 +3263,16 @@ function MarketPage (props) {
               onAction: onOrphanAction
             })
           }))
+      : null,
+    // The read-only detail modal is the LAST child of the page root so the
+    // fixed overlay paints above the grid under both doorways.
+    detailExpert !== null
+      ? el(ExpertDetail, {
+          t: t,
+          expert: detailExpert,
+          localeId: localeId,
+          onClose: function () { setDetailExpert(null) }
+        })
       : null)
 }
 
@@ -3223,12 +3697,18 @@ module.exports.categoryChipsOf = categoryChipsOf
 module.exports.filterExperts = filterExperts
 module.exports.localeNameOf = localeNameOf
 module.exports.localeDescriptionOf = localeDescriptionOf
+module.exports.detailTitleOf = detailTitleOf
+module.exports.detailDescriptionOf = detailDescriptionOf
+module.exports.detailTagsOf = detailTagsOf
+module.exports.detailPromptsOf = detailPromptsOf
+module.exports.detailStatusOf = detailStatusOf
 module.exports.cardActionsOf = cardActionsOf
 module.exports.groupCardsByPlugin = groupCardsByPlugin
 module.exports.groupExpanded = groupExpanded
 module.exports.groupStatsOf = groupStatsOf
 module.exports.formatWhen = formatWhen
 module.exports.ExpertCard = ExpertCard
+module.exports.ExpertDetail = ExpertDetail
 module.exports.TeamGroup = TeamGroup
 module.exports.OrphanRow = OrphanRow
 module.exports.BrokenRow = BrokenRow

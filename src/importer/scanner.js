@@ -27,6 +27,16 @@
  *                → first body H1's functional name when it is Chinese
  *                  (BODY-H1 EXTENSION below)
  *                → `name`
+ *   enName       ← solo: plugin.json `profession.en` → frontmatter
+ *                  `displayName.en` → frontmatter `profession.en` → `name`;
+ *                  team: frontmatter `profession.en` → `displayName.en`
+ *                  → `name` (the member's own frontmatter stays first)
+ *   displayNameZh/En ← plugin.json `displayName.zh` / `displayName.en`
+ *   displayDescriptionEn ← plugin.json `displayDescription.en`
+ *   version      ← plugin.json `version`
+ *   tagsZh/En    ← plugin.json `tags[].zh` / `.en` (trimmed, order kept)
+ *   quickPromptsZh/En ← plugin.json `quickPrompts[].zh` / `.en`
+ *                (trimmed, empty entries dropped, order kept)
  *   description  ← frontmatter `description`
  *   zhDescription← plugin.json `displayDescription.zh` → README.md first
  *                non-title paragraph
@@ -209,6 +219,24 @@ function stringOf(value) {
 }
 
 /**
+ * Trimmed non-empty strings from a locale-keyed list (`[{ en, zh }, …]`).
+ * Non-arrays yield [] and non-string/missing locale values are skipped;
+ * the source order is preserved.
+ * @param {unknown} value - plugin.json `tags` / `quickPrompts`
+ * @param {'en'|'zh'} locale - which field of each entry to read
+ * @returns {string[]}
+ */
+function localeListOf(value, locale) {
+  if (!Array.isArray(value)) return []
+  const items = []
+  for (const entry of value) {
+    const text = stringOf(entry?.[locale])
+    if (text !== '') items.push(text)
+  }
+  return items
+}
+
+/**
  * First non-title paragraph of a README: frontmatter stripped, headings /
  * horizontal rules / HTML comments skipped; stops at the paragraph's first
  * blank line. Returned verbatim (may be English — disclosed).
@@ -348,8 +376,17 @@ async function scanPluginDirectory(pluginDir) {
   const ruleFiles = await listFlatMarkdown(join(pluginDir, 'rules'))
   const readmeParagraph = firstNonTitleParagraph(await readOptionalText(join(pluginDir, 'README.md')))
   const manifestProfessionZh = zhOf(manifest.profession)
+  const manifestProfessionEn = enOf(manifest.profession)
+  const manifestDisplayNameZh = zhOf(manifest.displayName)
+  const manifestDisplayNameEn = enOf(manifest.displayName)
   const manifestDescriptionZh = zhOf(manifest.displayDescription)
+  const manifestDescriptionEn = enOf(manifest.displayDescription)
+  const manifestVersion = stringOf(manifest.version)
   const manifestCategory = stringOf(manifest.categoryId)
+  const tagsZh = localeListOf(manifest.tags, 'zh')
+  const tagsEn = localeListOf(manifest.tags, 'en')
+  const quickPromptsZh = localeListOf(manifest.quickPrompts, 'zh')
+  const quickPromptsEn = localeListOf(manifest.quickPrompts, 'en')
 
   const cards = []
   for (const file of agentFiles) {
@@ -372,6 +409,15 @@ async function scanPluginDirectory(pluginDir) {
         : [manifestProfessionZh, zhOf(fields.displayName), zhOf(fields.profession)]
       zhNameCandidates.push(bodyHeadingFunctionalName(body))
       const zhName = zhNameCandidates.find((candidate) => candidate !== '') ?? name
+
+      // enName mirrors the zhName chain, but without the body-H1 extension:
+      // solo cards lead with plugin.json profession.en, team cards with
+      // their own frontmatter profession.en (member before plugin).
+      const enNameCandidates = isTeam
+        ? [enOf(fields.profession), enOf(fields.displayName)]
+        : [manifestProfessionEn, enOf(fields.displayName), enOf(fields.profession)]
+      enNameCandidates.push(name)
+      const enName = enNameCandidates.find((candidate) => candidate !== '') ?? name
 
       // persona: agent body + every rule file under a generated title,
       // with template escaping applied to the assembled whole (the repo's
@@ -402,6 +448,15 @@ async function scanPluginDirectory(pluginDir) {
         id,
         name,
         zhName,
+        enName,
+        displayNameZh: manifestDisplayNameZh,
+        displayNameEn: manifestDisplayNameEn,
+        displayDescriptionEn: manifestDescriptionEn,
+        version: manifestVersion,
+        tagsZh: [...tagsZh],
+        tagsEn: [...tagsEn],
+        quickPromptsZh: [...quickPromptsZh],
+        quickPromptsEn: [...quickPromptsEn],
         description: stringOf(fields.description),
         zhDescription: manifestDescriptionZh || readmeParagraph,
         persona,

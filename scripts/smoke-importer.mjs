@@ -97,8 +97,19 @@ mkdirSync(join(fixtureRoot, 'solo-one', 'skills', 'empty-skill'), { recursive: t
 fixtureWrite('solo-one/avatars/solo-one.png', FIXTURE_PNG)
 fixtureWrite('solo-one/.codebuddy-plugin/plugin.json', JSON.stringify({
   name: 'solo-one',
+  version: '2.2.0',
   profession: { en: 'Solo Review Expert', zh: '评审专家' },
+  displayName: { en: 'Solo Brand', zh: '独奏品牌' },
   displayDescription: { en: 'English display', zh: '来自 plugin.json 的中文描述。' },
+  tags: [
+    { zh: '代码评审', en: 'Code Review' },
+    { zh: '  质量  ', en: ' Quality ' },
+    { zh: '', en: '' },
+  ],
+  quickPrompts: [
+    { zh: '帮我评审这段代码', en: 'Review this code' },
+    { zh: '找出潜在问题', en: 'Find potential bugs' },
+  ],
   avatar: 'avatars/solo-one.png',
   categoryId: '02-Engineering',
 }))
@@ -239,6 +250,22 @@ assert.equal(scan.warnings.filter((warning) => warning.includes('duplicate exper
     'skills copies every subdirectory verbatim, including the one without SKILL.md')
   assert.equal(soloOne.teamSize, 1)
   assert.equal(soloOne.category, '02-Engineering')
+
+  // Detail-modal fields (§3.1/§3.2): manifest metadata, locale lists and
+  // the solo enName chain (plugin.json profession.en wins).
+  assert.equal(soloOne.version, '2.2.0', 'version ← plugin.json version')
+  assert.equal(soloOne.displayNameZh, '独奏品牌', 'displayNameZh ← plugin.json displayName.zh')
+  assert.equal(soloOne.displayNameEn, 'Solo Brand', 'displayNameEn ← plugin.json displayName.en')
+  assert.equal(soloOne.displayDescriptionEn, 'English display',
+    'displayDescriptionEn ← plugin.json displayDescription.en')
+  assert.deepEqual(soloOne.tagsZh, ['代码评审', '质量'], 'tagsZh trims, drops empties and preserves order')
+  assert.deepEqual(soloOne.tagsEn, ['Code Review', 'Quality'], 'tagsEn trims, drops empties and preserves order')
+  assert.deepEqual(soloOne.quickPromptsZh, ['帮我评审这段代码', '找出潜在问题'],
+    'quickPromptsZh preserves order')
+  assert.deepEqual(soloOne.quickPromptsEn, ['Review this code', 'Find potential bugs'],
+    'quickPromptsEn preserves order')
+  assert.equal(soloOne.enName, 'Solo Review Expert',
+    'solo enName ← plugin.json profession.en before frontmatter displayName.en')
   assert.ok(soloOne.persona.includes('# 附加规则：rules/quality.md'), 'rules are appended under a title')
   assert.ok(!soloOne.persona.includes('\r'), 'persona never carries \\r')
   const groups = templateGroupsOf(soloOne.persona)
@@ -256,6 +283,18 @@ assert.equal(scan.warnings.filter((warning) => warning.includes('duplicate exper
   assert.ok(soloTwo.avatarPath.endsWith(join('solo-two', 'avatars', 'actual.png')),
     'dangling avatar reference falls back to the first PNG')
   assert.equal(soloTwo.category, '77-Future-Tech', 'category parses from a CRLF plugin.json')
+
+  // Detail fields absent from plugin.json (except displayDescription.en,
+  // which this fixture does carry): strings '' and arrays [] — no crash.
+  assert.equal(soloTwo.version, '', 'missing version degrades to ""')
+  assert.equal(soloTwo.displayNameZh, '', 'missing displayName.zh degrades to ""')
+  assert.equal(soloTwo.displayNameEn, '', 'missing displayName.en degrades to ""')
+  assert.deepEqual(soloTwo.tagsZh, [], 'missing tags degrade to []')
+  assert.deepEqual(soloTwo.tagsEn, [], 'missing tags degrade to []')
+  assert.deepEqual(soloTwo.quickPromptsZh, [], 'missing quickPrompts degrade to []')
+  assert.deepEqual(soloTwo.quickPromptsEn, [], 'missing quickPrompts degrade to []')
+  assert.equal(soloTwo.displayDescriptionEn, 'English display',
+    'a present displayDescription.en still lands while the other new fields default')
 }
 
 // Team: split into per-agent cards, each member's own PNG, README fallback.
@@ -274,6 +313,10 @@ assert.equal(scan.warnings.filter((warning) => warning.includes('duplicate exper
   assert.equal(lead.zhName, '队长', 'team zhName ← frontmatter profession.zh first (functional name priority)')
   assert.equal(checker.zhName, '质检乙', 'member with displayName.zh only → displayName.zh serves as the fallback')
   assert.equal(maker.zhName, '制造工程师', 'CRLF member without displayName takes zhName from frontmatter profession.zh')
+  assert.equal(lead.enName, 'Team Lead',
+    'team enName ← frontmatter profession.en first (member-first, NOT plugin.json team profession)')
+  assert.equal(maker.enName, 'Maker', 'team member without displayName.en falls back to frontmatter profession.en')
+  assert.equal(checker.enName, 'Checker Person', 'team member without profession.en falls back to frontmatter displayName.en')
   assert.ok(!maker.persona.includes('\r'), 'CRLF member persona is \\r-free')
   assert.equal(lead.zhDescription, 'README 首段中文兜底描述。', 'zhDescription falls back to the README first non-title paragraph')
 }
@@ -289,6 +332,7 @@ assert.equal(scan.warnings.filter((warning) => warning.includes('duplicate exper
 // Terminal fallback + escape card.
 assert.equal(byId.get('solo-three').zhName, 'Solo Three', 'zhName terminal fallback is the name field, not the raw id')
 assert.equal(byId.get('solo-three').category, undefined, 'a plugin.json without categoryId leaves the card uncategorized')
+assert.equal(byId.get('solo-three').displayDescriptionEn, '', 'missing displayDescription.en degrades to ""')
 assert.equal(byId.get('escape-solo').avatarPath, join(OUTSIDE_DIR, 'escape.png'),
   'the scanner keeps a declared avatar that exists (the ROUTE must reject it, not the scan)')
 
@@ -598,7 +642,12 @@ const sameOriginHeaders = { origin: 'http://127.0.0.1:3080', host: '127.0.0.1:30
   assert.equal(typeof state.revision, 'number')
   assert.ok(state.warnings.some((warning) => warning.includes('duplicate expert id "dup-expert"')))
   const soloOne = state.experts.find((expert) => expert.id === 'solo-one')
-  for (const field of ['id', 'name', 'zhName', 'description', 'zhDescription', 'skills', 'pluginDir', 'teamSize', 'category']) {
+  const stateFields = [
+    'id', 'name', 'zhName', 'description', 'zhDescription', 'skills', 'pluginDir', 'teamSize', 'category',
+    'version', 'enName', 'displayNameZh', 'displayNameEn', 'displayDescriptionEn',
+    'tagsZh', 'tagsEn', 'quickPromptsZh', 'quickPromptsEn',
+  ]
+  for (const field of stateFields) {
     assert.ok(field in soloOne, `state card carries ${field}`)
   }
   assert.equal(soloOne.avatarUrl, 'dsh-workbuddy-expert/api/avatar?id=solo-one')
