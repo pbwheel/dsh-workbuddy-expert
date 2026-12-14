@@ -162,7 +162,7 @@ node scripts/smoke-install.mjs         # 安装=导出链路
 node scripts/verify-host-contract.mjs  # 对照真实宿主包验证 Config/volatile 契约
 ```
 
-依赖仅 `@deepseek-ai/schemastery`（精确固定 `3.18.4`，宿主自己的 schema 工厂）。兼容 DSH `>=0.2.0-rc.2 <0.3.0`（`engines.dsh` 与 `peerDependencies` 同此范围），安装期与启动期均做版本校验；插件清单含本地化文案与图标（`locale/`、`icon.svg`）。
+依赖仅 `@deepseek-ai/schemastery`（精确固定 `3.18.4`，宿主自己的 schema 工厂）。兼容 DSH `>=0.2.0-rc.2 <0.4.0`（`engines.dsh` 与 `peerDependencies` 同此范围，已在 0.3.0-rc.2 实测），安装期与启动期均做版本校验；插件清单含本地化文案与图标（`locale/`、`icon.svg`）。
 
 改完 host（`src/`）或 `package.json` 需重启宿主（桌面端重启 App，CLI 重启 `dsh web`）；只改 `client/client.js` 刷新页面即可。
 

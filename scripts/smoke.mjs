@@ -96,8 +96,8 @@ assert.ok(Array.isArray(pkg.dsh?.client?.inject) && pkg.dsh.client.inject.length
   'client half declared since P1 (ticket 05): dsh.client.inject is a non-empty list')
 assert.equal(pkg.dsh.client.platform, 'web', 'client platform declared')
 assert.equal(pkg.dsh?.manifestVersion, 1, 'dsh.manifestVersion declares format 1')
-assert.equal(pkg.engines?.dsh, '>=0.2.0-rc.2 <0.3.0', 'engines.dsh declares the compatible runtime range')
-assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh'], '>=0.2.0-rc.2 <0.3.0',
+assert.equal(pkg.engines?.dsh, '>=0.2.0-rc.2 <0.4.0', 'engines.dsh declares the compatible runtime range')
+assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh'], '>=0.2.0-rc.2 <0.4.0',
   'peerDependencies carry the enforced DSH runtime range (0.2 settings model)')
 for (const [specifier, target] of Object.entries(pkg.exports)) {
   if (target.includes('*')) {

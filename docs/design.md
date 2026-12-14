@@ -251,7 +251,7 @@ Service 目录核实）。
 | 导出根 | importer 自算 `$DSH_HOME || ~/.dsh`（与 discovery 的 dshHome 不一致） | `apply()` 用同一 `dshHome` 解析后显式传入（安装=导出 与扫描一致） |
 
 **清单规范化**（对照 0.2 官方 bundle 语音输入包实证）：`peerDependencies:
-{"@deepseek-ai/dsh": ">=0.2.0-rc.2 <0.3.0"}`（安装期/启动期强制校验的兼容声明）、
+{"@deepseek-ai/dsh": ">=0.2.0-rc.2 <0.4.0"}`（安装期/启动期强制校验的兼容声明）、
 `engines.dsh` 同区间、`dsh.manifestVersion: 1`、`locale/{en,zh}.json`（readPluginMeta 的
 meta.title/description）+ exports `"./locale/*.json"` + `icon.svg`（≤256KiB、包内、data URL
 化进插件清单）。未知配置字段经 schemastery merge 语义保留——`roots`/`dshHome` 无需入
